@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coast road · Nagham</title>
+  <meta name="description" content="Nagham, a music player. Playlist: Coast road.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23121110'/%3E%3Cpath d='M6 19v-7a6 6 0 0 1 12 0v7' fill='none' stroke='%23f2efe9' stroke-width='2'/%3E%3Cpath d='M10 19v-4M14 19v-6' stroke='%237cc4a4' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+  <style>
+    /* Warm near-black, one warm grey family, one data hue (mint, as in the tea).
+       Grid at 1440: sidebar 232 + 1px rule, canvas padding 32 + 32, content 1143 = 795 (songs) + 24 + 324 (rail). */
+    :root {
+      --ground: #121110; --sunk: #0d0c0b; --surface: #1a1917; --raised: #252320; --line: #23211e; --control: #3a3733;
+      --text: #f2efe9; --muted: #b3ada3; --faint: #8f897f;
+      --accent: #7cc4a4; --accent-ink: #0d0c0b;
+      --bad: #e0776b;
+      --note-bg: #2a2416; --note-ink: #e3b65b;
+      --serif: "Instrument Serif", Georgia, serif;
+      --sans: "Geist", system-ui, sans-serif;
+      --player: 80px;
+      --ease: cubic-bezier(.2, .7, .2, 1);
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--ground); }
+    body { margin: 0; color: var(--text); background: var(--ground); font: 400 14px/1.45 var(--sans); padding-bottom: var(--player); -webkit-font-smoothing: antialiased; }
+    /* a little grain, so the dark isn't flat plastic */
+    body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: .05; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; transition: background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease), transform .12s var(--ease); }
+    button:active { transform: scale(.97); }
+    a { color: inherit; }
+    img { display: block; }
+    .num { font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .skip { position: absolute; left: -999px; top: 8px; background: var(--text); color: var(--ground); padding: 8px 12px; border-radius: 6px; z-index: 30; }
+    .skip:focus { left: 8px; }
+
+    /* ---------- shell ---------- */
+    .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100dvh - var(--player)); }
+    .side { background: var(--sunk); border-right: 1px solid var(--line); padding: 20px 14px; display: flex; flex-direction: column; gap: 26px; position: sticky; top: 0; height: calc(100dvh - var(--player)); overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 400 26px/1 var(--serif); letter-spacing: -.01em; }
+    .side h3 { margin: 0 0 8px; padding: 0 8px; font-size: 13px; font-weight: 500; color: var(--faint); }
+    .lists a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; border-radius: 8px; text-decoration: none; color: var(--muted); }
+    .lists a:hover { background: var(--surface); color: var(--text); }
+    .lists a.active { background: var(--surface); color: var(--text); }
+    .lists img, .lists .heart { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; flex: none; }
+    .lists .heart { display: grid; place-items: center; background: #23302a; color: var(--accent); }
+    .lists a > span:last-child { display: grid; min-width: 0; }
+    .lists small { color: var(--faint); font-size: 13px; }
+    .artists { list-style: none; margin: 0; padding: 0; }
+    .artists li { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; color: var(--muted); }
+    .dot { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #1a1917; flex: none; }
+    .credits { margin-top: auto; font-size: 13px; color: var(--faint); padding: 0 8px; }
+    .credits summary { cursor: pointer; }
+    .credits ol { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 6px; }
+    .credits a { color: var(--muted); }
+
+    .top { height: 60px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 32px; position: sticky; top: 0; background: var(--ground); z-index: 4; }
+    .search { display: flex; align-items: center; gap: 8px; width: 340px; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid transparent; color: var(--faint); transition: border-color .18s var(--ease); }
+    .search:focus-within { border-color: var(--control); }
+    .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--text); }
+    .search input::placeholder { color: var(--faint); }
+    .crumb { color: var(--faint); white-space: nowrap; }
+    .crumb b { color: var(--text); font-weight: 500; }
+    .dev-toggle { margin-left: auto; height: 32px; padding: 0 12px; border: 1px solid var(--control); border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .dev-toggle:hover { color: var(--text); border-color: var(--faint); }
+
+    /* ---------- the playlist header: the coast road itself ---------- */
+    .hero { position: relative; min-height: 300px; display: flex; flex-direction: column; justify-content: flex-end; padding: 32px; overflow: hidden; isolation: isolate; }
+    .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; z-index: -2; }
+    .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, var(--ground) 2%, rgba(18,17,16,.55) 45%, rgba(18,17,16,.15)), linear-gradient(to right, rgba(18,17,16,.55), rgba(18,17,16,0) 55%); } /* taste-skill-ignore: neutral scrim over the photo */
+    .kind { margin: 0 0 4px; color: var(--muted); font-weight: 500; }
+    h1 { font: 400 76px/0.95 var(--serif); letter-spacing: -.02em; margin: 0 0 12px; }
+    .facts { margin: 0 0 20px; color: var(--muted); }
+    .facts b { color: var(--text); font-weight: 500; }
+    .actions { display: flex; gap: 12px; align-items: center; }
+    .primary { height: 44px; padding: 0 22px 0 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .primary:hover { background: #95d3b7; }
+    .ghost { height: 44px; padding: 0 18px; border: 1px solid rgba(242,239,233,.28); border-radius: 999px; background: rgba(18,17,16,.35); color: var(--text); }
+    .ghost:hover { border-color: var(--text); }
+    .road { margin-top: 24px; }
+    .road-bar { display: flex; gap: 3px; height: 6px; }
+    .road-bar span { background: rgba(242,239,233,.18); border-radius: 3px; position: relative; overflow: hidden; }
+    .road-bar span i { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width .9s linear; }
+    .road-meta { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 13px; }
+    .road-meta b { color: var(--text); font-weight: 500; }
+
+    /* ---------- songs + rail ---------- */
+    .body { display: grid; grid-template-columns: minmax(0, 1fr) 324px; gap: 24px; align-items: start; padding: 8px 32px 40px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .tabs button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); white-space: nowrap; }
+    .tabs button:hover { border-color: var(--control); color: var(--text); }
+    .tabs button.on { background: var(--text); border-color: var(--text); color: var(--ground); }
+    .tabs small { margin-left: 6px; opacity: .65; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; color: var(--faint); font-size: 13px; }
+
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { text-align: left; font-weight: 400; color: var(--faint); font-size: 13px; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+    td { padding: 0 10px; height: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    tbody tr { transition: background-color .15s var(--ease); }
+    tbody tr:hover { background: var(--surface); }
+    tbody tr td:first-child { border-radius: 8px 0 0 8px; } tbody tr td:last-child { border-radius: 0 8px 8px 0; }
+    th.num, td.num { text-align: right; }
+    col.c-n { width: 44px; } col.c-g { width: 108px; } col.c-p { width: 72px; } col.c-l { width: 48px; } col.c-t { width: 128px; } col.c-x { width: 44px; }
+    .n { color: var(--faint); text-align: right; }
+    .song { display: flex; align-items: center; gap: 14px; background: none; border: 0; padding: 0; text-align: left; width: 100%; min-width: 0; }
+    .song:active { transform: none; }
+    .art { width: 44px; height: 44px; border-radius: 4px; overflow: hidden; flex: none; background: var(--raised); display: grid; place-items: center; color: var(--muted); font-weight: 600; }
+    .art img { width: 100%; height: 100%; object-fit: cover; }
+    .song > span { min-width: 0; }
+    .song b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+    .song small { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+    tr.playing .song b { color: var(--accent); }
+    .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
+    .eq i { width: 3px; background: var(--accent); border-radius: 1px; animation: eq 1s var(--ease) infinite alternate; }
+    .eq i:nth-child(2) { animation-delay: -.4s; } .eq i:nth-child(3) { animation-delay: -.7s; }
+    @keyframes eq { from { height: 3px; } to { height: 14px; } }
+    @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 10px; } .road-bar span i { transition: none; } }
+    .genre, .plays { color: var(--muted); }
+    .like, .remove { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--faint); display: grid; place-items: center; }
+    .like:hover, .remove:hover { color: var(--text); background: var(--raised); }
+    .like.on { color: var(--accent); }
+    .len { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-end; }
+    .pill { font-size: 13px; color: var(--accent); }
+    .empty { color: var(--muted); padding: 32px 10px; }
+
+    .rail { display: grid; gap: 16px; position: sticky; top: 76px; }
+    .card { background: var(--surface); border-radius: 12px; padding: 20px; }
+    .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .card h2 small { font-weight: 400; color: var(--faint); font-size: 13px; }
+    .top-song { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 18px; }
+    .top-song .art { width: 72px; height: 72px; border-radius: 6px; }
+    .top-song b { display: block; font: 400 30px/1 var(--serif); margin-bottom: 4px; }
+    .top-song small { color: var(--muted); }
+    .bars { display: grid; gap: 8px; }
+    .bar { display: grid; grid-template-columns: 104px minmax(0, 1fr) 28px; gap: 10px; align-items: center; font-size: 13px; }
+    .bar span:first-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .track i { display: block; height: 4px; border-radius: 2px; background: #4a4640; }
+    .bar.lead .track i { background: var(--accent); height: 6px; border-radius: 3px; }
+    .bar.lead span:first-child { color: var(--text); }
+    .bar span:last-child { text-align: right; color: var(--faint); }
+    .kv div { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--line); }
+    .kv div:first-child { border-top: 0; }
+    .kv span:first-child { color: var(--muted); white-space: nowrap; }
+    .kv span:last-child { font-weight: 500; text-align: right; }
+    .kv em { font-style: normal; color: var(--faint); font-weight: 400; }
+    select { height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--control); background: var(--surface); }
+
+    .add { display: grid; gap: 10px; }
+    .add input, .add select { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control); background: var(--sunk); width: 100%; min-width: 0; transition: border-color .18s var(--ease); }
+    .add input:focus, .add select:focus { border-color: var(--faint); outline: 0; }
+    .add input::placeholder { color: var(--faint); }
+    .add .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .add .time { display: flex; align-items: center; gap: 8px; color: var(--faint); }
+    .add .time input { width: 64px; text-align: right; }
+    .add .primary { justify-content: center; height: 40px; border-radius: 8px; }
+    .msg { min-height: 20px; font-size: 13px; color: var(--muted); }
+    .msg.bad { color: var(--bad); }
+
+    /* ---------- player ---------- */
+    .player { position: fixed; left: 0; right: 0; bottom: 0; height: var(--player); background: var(--sunk); border-top: 1px solid var(--line); display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; align-items: center; gap: 24px; padding: 0 20px; z-index: 5; }
+    .now { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .now .art { width: 52px; height: 52px; }
+    .now b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .now small { color: var(--muted); }
+    .deck { display: grid; gap: 6px; justify-items: center; }
+    .controls { display: flex; align-items: center; gap: 16px; }
+    .icon { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; }
+    .icon:hover { color: var(--text); }
+    .icon[aria-pressed="true"] { color: var(--accent); }
+    .play { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--text); color: var(--ground); display: grid; place-items: center; }
+    .play:hover { background: #fff; transform: scale(1.04); }
+    .progress { display: grid; grid-template-columns: minmax(40px, auto) minmax(0, 560px) minmax(40px, auto); gap: 10px; align-items: center; width: 100%; justify-content: center; font-size: 13px; color: var(--faint); }
+    .progress span:first-child { text-align: right; }
+    .seek { height: 14px; display: flex; align-items: center; cursor: pointer; }
+    .seek div { height: 4px; width: 100%; border-radius: 2px; background: var(--raised); overflow: hidden; }
+    .seek i { display: block; height: 100%; background: var(--text); }
+    .seek:hover i { background: var(--accent); }
+    .left { justify-self: end; text-align: right; color: var(--faint); font-size: 13px; }
+    .left b { display: block; color: var(--text); font-weight: 500; font-size: 14px; }
+
+    /* Before his function exists, its place shows the function name, like a note left on the page. */
+    .todo { font: 500 12px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--note-ink); background: var(--note-bg); padding: 4px 7px; border-radius: 4px; white-space: nowrap; } /* taste-skill-ignore: function names are literal code */
+    .todo.crash { color: var(--bad); background: #2e1a17; }
+    body.dev [data-fn] { position: relative; outline: 1px dashed var(--note-ink); outline-offset: 3px; }
+    body.dev [data-fn]::after { content: attr(data-fn) "()"; position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; white-space: nowrap; font: 500 11px ui-monospace, Menlo, Consolas, monospace; background: var(--note-ink); color: #1a1917; padding: 1px 6px; border-radius: 3px; z-index: 7; } /* taste-skill-ignore: function names are literal code */
+
+    @media (max-width: 1180px) {
+      .body { grid-template-columns: minmax(0, 1fr); }
+      .rail { position: static; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+      .crumb { display: none; }
+      colgroup, thead, td.n, td.g, td.p { display: none; }
+      table, tbody { display: block; }
+      tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px; }
+      td { display: block; height: auto; padding: 10px 6px; }
+      td.empty, td[colspan] { grid-column: 1 / -1; }
+      .player { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
+    }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .side { display: none; }
+      .top { padding: 0 16px; height: 56px; }
+      .search { width: auto; flex: 1; min-width: 0; }
+      .top { gap: 10px; }
+      .dev-toggle { padding: 0 10px; font-size: 13px; }
+      .hero { min-height: 260px; padding: 24px 16px; }
+      h1 { font-size: 52px; }
+      .body { padding: 8px 16px 32px; }
+      .player { grid-template-columns: minmax(0, 1fr) auto; padding: 0 16px; }
+      .left, .progress span, .controls .side-only { display: none; }
+      .deck { justify-items: end; }
+      .progress { position: absolute; left: 0; right: 0; top: -7px; grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#songs">Skip to the songs</a>
+  <div class="app">
+    <aside class="side" aria-label="Library">
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-7a6 6 0 0 1 12 0v7" fill="none" stroke="#f2efe9" stroke-width="1.8"/><path d="M10 19v-4M14 19v-6" stroke="#7cc4a4" stroke-width="1.8" stroke-linecap="round"/></svg>
+        nagham
+      </div>
+      <nav class="lists" aria-label="Playlists">
+        <h3>Your playlists</h3>
+        <a href="#" class="active" aria-current="page"><img src="covers/coast-road.jpg" alt=""><span>Coast road<small><span id="side-count" class="num"></span> songs</small></span></a>
+        <a href="#songs"><span class="heart"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 13.5S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.5-6 7.5z"/></svg></span><span>Liked songs<small><span id="side-liked" class="num" data-fn="countLiked"></span> in this playlist</small></span></a>
+      </nav>
+      <div>
+        <h3>Artists in this playlist</h3>
+        <ul class="artists" id="artists" data-fn="getArtistList"></ul>
+      </div>
+      <details class="credits">
+        <summary>Photo credits</summary>
+        <ol>
+          <li><a href="https://commons.wikimedia.org/wiki/File:The_Coastal_Road_Al_Hoceima-Tetouan,_Morocco.jpg">The Coastal Road Al Hoceima-Tetouan, Morocco</a>, Souhaibbk, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/w/index.php?curid=190914065">Sunrise on the Merzouga Dunes</a>, Mustang Joe, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en/">CC0</a></li>
+          <li><a href="https://commons.wikimedia.org/w/index.php?curid=125970893">Chefchaouen Street B</a>, Mark Fischer, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:ONCF_DH_370_with_a_Casablanca_-_Oujda_train_at_the_Barrage_Idriss_1er.jpg">ONCF DH 370 with a Casablanca - Oujda train at the Barrage Idriss 1er</a>, Kabelleger / David Gubler, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Tizi-n-Tichka_Pass,_Stormy_Day_-_Awesome_Ride_-_panoramio.jpg">Tizi-n-Tichka Pass, Stormy Day - Awesome Ride - panoramio</a>, Adrian Farwell, <a href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Moroccan_Mint_Tea_-_1.jpg">Moroccan Mint Tea - 1</a>, Sarkar Sayantan, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Oualidia_vague_sur_la_plage-photo_Bertrand_SOUBEYRAND.jpg">Oualidia vague sur la plage-photo Bertrand SOUBEYRAND</a>, Bertrand SOUBEYRAND, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Oriental_hanging_lanterns._Souk_Haddadine,_Marrakech_Medina_(%D8%B3%D9%88%D9%82_%D8%A7%D9%84%D8%AD%D8%AF%D8%A7%D8%AF%D9%8A%D9%86_%D9%85%D8%B1%D8%A7%D9%83%D8%B4).jpg">Oriental hanging lanterns. Souk Haddadine, Marrakech Medina (سوق الحدادين مراكش)</a>, Petar Milošević, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/w/index.php?curid=24518827">Ait Benhaddou, Morocco (8141956014)</a>, yeowatzup, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></li>
+          <li><a href="https://commons.wikimedia.org/w/index.php?curid=38674188">EssaouiraBlueBoats1</a>, Elgaard, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Moroccan_spices_1.jpg">Moroccan spices 1</a>, Ekaterina Kvelidze, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/w/index.php?curid=73931783">Hamamm Seffarine rooftop in Fes</a>, Gonzalo Riestra from España, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Tarifa_-_Tangier_ferry._Spain._%D0%9F%D0%B0%D1%80%D0%BE%D0%BC_%D0%A2%D0%B0%D1%80%D0%B8%D1%84%D0%B0_-_%D0%A2%D0%B0%D0%BD%D0%B6%D0%B5%D1%80_-_panoramio.jpg">Tarifa - Tangier ferry. Spain. Паром Тарифа - Танжер - panoramio</a>, Николай Максимович, <a href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a></li>
+        </ol>
+      </details>
+    </aside>
+
+    <div>
+      <header class="top">
+        <label class="search" data-fn="searchSongs">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          <input id="search" type="search" placeholder="Search in Coast road" aria-label="Search in Coast road" autocomplete="off">
+        </label>
+        <span class="crumb">Your playlists / <b>Coast road</b></span>
+        <button class="dev-toggle" id="dev-toggle" type="button">Show functions</button>
+      </header>
+
+      <main>
+        <section class="hero">
+          <img src="covers/coast-road.jpg" alt="The coastal road between Al Hoceima and Tetouan, above the sea">
+          <p class="kind">Playlist</p>
+          <h1>Coast road</h1>
+          <p class="facts" id="facts"></p>
+          <div class="actions">
+            <button class="primary" id="play-all" type="button"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>Play</button>
+            <button class="ghost" id="reset" type="button">Reset playlist</button>
+          </div>
+          <div class="road">
+            <div class="road-bar" id="road" data-fn="getTimeLeft" aria-hidden="true"></div>
+            <div class="road-meta"><span id="road-start"></span><span id="road-left"></span></div>
+          </div>
+        </section>
+
+        <div class="body">
+          <section id="songs" aria-label="Songs">
+            <div class="toolbar">
+              <div class="tabs" id="tabs" role="tablist" data-fn="getSongsByGenre"></div>
+            </div>
+            <div class="toolbar"><span id="showing" class="num"></span><span id="filter-note"></span></div>
+            <table>
+              <colgroup><col class="c-n"><col><col class="c-g"><col class="c-p"><col class="c-l"><col class="c-t"><col class="c-x"></colgroup>
+              <thead><tr><th class="n">#</th><th>Title</th><th>Genre</th><th class="num">Plays</th><th><span hidden>Liked</span></th><th class="num">Time</th><th><span hidden>Remove</span></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </section>
+
+          <div class="rail">
+            <section class="card" aria-labelledby="h-listen">
+              <h2 id="h-listen">Most played <small id="plays-total" class="num" data-fn="getTotalPlays"></small></h2>
+              <div class="top-song" id="top-song" data-fn="getMostPlayed"></div>
+              <div class="bars" id="bars"></div>
+            </section>
+
+            <section class="card" aria-labelledby="h-facts">
+              <h2 id="h-facts">Playlist facts</h2>
+              <div class="kv">
+                <div><span>Longest song</span><span id="longest" class="num" data-fn="getLongestSong"></span></div>
+                <div>
+                  <span>Songs over
+                    <select id="limit" aria-label="Minutes">
+                      <option value="180">3 min</option>
+                      <option value="240" selected>4 min</option>
+                      <option value="300">5 min</option>
+                    </select>
+                  </span>
+                  <span id="over" class="num" data-fn="countLongSongs"></span>
+                </div>
+                <div><span>Liked</span><span id="liked" class="num" data-fn="countLiked"></span></div>
+              </div>
+            </section>
+
+            <form class="card add" id="add" aria-labelledby="h-add">
+              <h2 id="h-add">Add a song</h2>
+              <input id="title" placeholder="Title" aria-label="Title" autocomplete="off">
+              <div class="two">
+                <input id="artist" placeholder="Artist" aria-label="Artist" autocomplete="off">
+                <select id="genre" aria-label="Genre"></select>
+              </div>
+              <div class="time">
+                <input id="min" type="number" min="0" max="59" value="3" aria-label="Minutes"> min
+                <input id="sec" type="number" min="0" max="59" value="30" aria-label="Seconds"> sec
+              </div>
+              <button class="primary" type="submit">Add to Coast road</button>
+              <div class="msg" id="add-msg" data-fn="hasSong"></div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <footer class="player" aria-label="Player">
+    <div class="now" id="now"></div>
+    <div class="deck">
+      <div class="controls">
+        <button class="icon side-only" id="prev" type="button" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5h1.6v11H3zM13 2.5v11L5.5 8z"/></svg></button>
+        <button class="play" id="play" type="button" aria-label="Play"></button>
+        <button class="icon" id="next" type="button" aria-label="Next" data-fn="getNextIndex"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11.4 2.5H13v11h-1.6zM3 2.5v11L10.5 8z"/></svg></button>
+        <button class="icon side-only" id="repeat" type="button" aria-label="Repeat" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 7V5.5h10L10.5 3.5M13.5 9v1.5h-10l2 2"/></svg></button>
+      </div>
+      <div class="progress">
+        <span id="pos" class="num" data-fn="formatTime"></span>
+        <div class="seek" id="seek" data-fn="getProgressPercent" role="slider" aria-label="Position" tabindex="0"><div><i id="bar"></i></div></div>
+        <span id="dur" class="num"></span>
+      </div>
+    </div>
+    <div class="left" id="left" data-fn="formatLongTime"></div>
+  </footer>
+
+  <script src="script.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
