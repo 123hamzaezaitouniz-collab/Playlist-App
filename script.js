@@ -57,7 +57,7 @@ function formatLongTime(seconds) {
     let hours = Math.floor(TtlMinutes/60);
     let minutes = TtlMinutes % 60;
 
-   if (hours === 0) {
+   if (hours === 0) { 
     return `${minutes} min`;
    } else if (minutes === 0) {
     return `${hours} h`;
@@ -353,6 +353,10 @@ function getSongsByGenre(genres, genre) {
 function getArtistList(artists) {
     let artistArray = [];
 
+
+
+
+
     for (let i = 0; i < artists.length; i++) {
         if (!artistArray.includes(artists[i])) {
             artistArray.push(artists[i]);
@@ -361,7 +365,7 @@ function getArtistList(artists) {
     return artistArray;
 }
 
-
+// udvycvychvyc
 
 
 
