@@ -261,5 +261,107 @@ function getMostPlayed(plays) {
 
 
 
+// ############################################################
+//  PART 4 — Looking for things, and building new lists. About 1.5 hours.
+// ############################################################
+//
+// Look for one value:
+//     for (let i = 0; i < names.length; i++) {
+//       if (names[i] === "Sara") {
+//         return true;           // found it: stop right now
+//       }
+//     }
+//     return false;              // the loop checked ALL of them: not there
+//
+// Build a new list:
+//     let found = [];            // an empty list
+//     found.push("Night Train"); // found is now ["Night Train"]
+//     found.push(4);             // found is now ["Night Train", 4]
+
+
+// SHOWS IN THE APP: "Add to Coast road". If the title is already there, the app refuses it.
+// titles: the title of each song.
+// name: the title typed in the box.
+// Return: true if name is in the list, false if it isn't.
+// Example: ["Desert Rain", "Blue Medina"], "Blue Medina"  ->  true
+// Example: ["Desert Rain", "Blue Medina"], "Sunset Call"  ->  false
+// Example: [], "Sunset Call"                              ->  false
+function hasSong(titles, name) {
+    for (let i = 0; i < titles.length; i++) {
+        if (titles[i] === name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+// SHOWS IN THE APP: the search box at the top.
+// titles: the title of each song.
+// text: what is typed in the search box.
+// Return: a NEW list with only the titles that contain text. Upper or lower case doesn't matter.
+// Tip: "night train".includes("ra")   -> true
+// Tip: "Night Train".toLowerCase()    -> "night train"
+// Example: ["Desert Rain", "Night Train", "Atlas Road"], "ra"    ->  ["Desert Rain", "Night Train"]
+// Example: ["Desert Rain", "Night Train", "Atlas Road"], "ROAD"  ->  ["Atlas Road"]
+// Example: ["Desert Rain", "Night Train", "Atlas Road"], "xyz"   ->  []
+function searchSongs(titles, text) {
+    let found = []; 
+    let lowerText = text.toLowerCase();
+    
+    for (let i = 0; i < titles.length; i++) {
+        if (titles[i].toLowerCase().includes(lowerText)) {
+            found.push(titles[i]); 
+        }
+    }
+    return found;
+}
+
+
+// SHOWS IN THE APP: the genre tabs above the list (All, Gnawa, Chaabi, ...), with their counts.
+// genres: the genre of each song.
+// genre: the tab that was clicked.
+// Return: a NEW list with the POSITIONS of the songs of that genre.
+//   For "All", the positions of every song.
+// Example: ["Jazz", "Pop", "Jazz"], "Jazz"  ->  [0, 2]
+// Example: ["Jazz", "Pop", "Jazz"], "All"   ->  [0, 1, 2]
+// Example: ["Jazz", "Pop", "Jazz"], "Gnawa" ->  []
+function getSongsByGenre(genres, genre) {
+    let positions = [];
+
+    for (let i = 0; i < genres.length; i++) {
+        if (genre === "ALL" || genres[i] === genre) {
+            positions.push(i);
+        }
+    }
+    return positions;
+}
+
+
+// ############################################################
+//  BONUS — only when everything above works.
+// ############################################################
+
+
+// SHOWS IN THE APP: "Artists in this playlist", in the sidebar.
+// artists: the artist of each song (the same artist can appear many times).
+// Return: a NEW list where each artist appears only once, in the order they first appear.
+// Tip: you already wrote a function that says if a name is in a list.
+// Example: ["Tidal Room", "Blue Kasbah", "Tidal Room"]  ->  ["Tidal Room", "Blue Kasbah"]
+// Example: ["Atlas Trio"]                               ->  ["Atlas Trio"]
+// Example: []                                           ->  []
+function getArtistList(artists) {
+    let artistArray = [];
+
+    for (let i = 0; i < artists.length; i++) {
+        if (!artistArray.includes(artists[i])) {
+            artistArray.push(artists[i]);
+        }
+    }
+    return artistArray;
+}
+
+
+
 
 
